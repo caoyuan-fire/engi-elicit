@@ -1,0 +1,38 @@
+{
+  "name": "engi-elicit",
+  "version": "0.1.0",
+  "description": "Equality-centered project elicitation with durable notes and a validated ELICIT.md handoff.",
+  "author": {
+    "name": "EngiFoundry",
+    "url": "https://github.com/caoyuan-fire/engi-elicit"
+  },
+  "homepage": "https://github.com/caoyuan-fire/engi-elicit",
+  "repository": "https://github.com/caoyuan-fire/engi-elicit",
+  "license": "Apache-2.0",
+  "keywords": [
+    "elicitation",
+    "requirements",
+    "discussion",
+    "agent-skills",
+    "engifoundry"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Engi Elicit",
+    "shortDescription": "Develop project intent through equal discussion",
+    "longDescription": "Explore a core proposition through equal, evidence-aware discussion; preserve the evolving reasoning in ELICIT.notes.md; and finalize a machine-readable, validated ELICIT.md without implementing the target project.",
+    "developerName": "EngiFoundry",
+    "category": "Developer Tools",
+    "capabilities": [
+      "Interactive",
+      "Read",
+      "Write"
+    ],
+    "defaultPrompt": [
+      "Use Engi Elicit to explore this project proposition with me.",
+      "Start an equal discussion and preserve it as ELICIT notes.",
+      "Resume this elicitation and finalize a validated ELICIT.md."
+    ],
+    "brandColor": "#2563EB"
+  }
+}

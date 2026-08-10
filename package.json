@@ -1,0 +1,35 @@
+{
+  "name": "engi-elicit",
+  "version": "0.1.0",
+  "description": "Equality-centered project elicitation skill with validated Markdown artifacts",
+  "type": "module",
+  "bin": {
+    "engi-elicit": "bin/engi-elicit.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/*.mjs",
+    "skill:install": "node bin/engi-elicit.mjs install"
+  },
+  "files": [
+    "bin/",
+    ".codex-plugin/",
+    "README.md",
+    "skills/engi-elicit/"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "agent-skills",
+    "codex",
+    "elicitation",
+    "requirements",
+    "engifoundry"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/caoyuan-fire/engi-elicit.git"
+  },
+  "homepage": "https://github.com/caoyuan-fire/engi-elicit",
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,6 @@
+interface:
+  display_name: "Engi Elicit"
+  short_description: "Co-develop project intent into a validated ELICIT.md"
+  default_prompt: "Use $engi-elicit to explore this core proposition with me and produce a validated ELICIT.md."
+policy:
+  allow_implicit_invocation: true
