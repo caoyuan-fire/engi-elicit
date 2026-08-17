@@ -1,6 +1,6 @@
 {
   "name": "engi-elicit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Equality-centered project elicitation skill with validated Markdown artifacts",
   "type": "module",
   "bin": {

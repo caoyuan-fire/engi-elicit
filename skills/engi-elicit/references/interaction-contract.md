@@ -66,7 +66,7 @@ External practice and evidence inform the discussion but never replace the user'
 
 ## Mode write boundary
 
-While active, writes are limited to project-root `ELICIT.notes.md` and final `ELICIT.md`. Reading source files, documentation, and external evidence is allowed. Target implementation, source edits, configuration changes, task creation, commits, pushes, deployments, and external mutations are forbidden.
+While active, writes are limited to the active project-root `ELICIT/<subjectId>/` directory and automatic migration of a legacy root artifact pair into its own subject directory. Other subject directories remain untouched. Reading source files, documentation, and external evidence is allowed. Target implementation, source edits, configuration changes, task creation, commits, pushes, deployments, and external mutations are forbidden.
 
 ## Ending intent
 

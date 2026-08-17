@@ -53,14 +53,17 @@ inferred discussion intent -> consent ───┘
 
 ## Artifacts
 
-Engi Elicit creates two files in the subject project's root:
+Engi Elicit creates two files per subject under the subject project's `ELICIT/` collection:
 
 | Artifact | Role |
 | --- | --- |
-| `ELICIT.notes.md` | Durable working notebook containing the verbatim input, attribution, research, proposition evolution, tensions, assumptions, and recovery state. |
-| `ELICIT.md` | Final attribution-free synthesis containing only effective project information and its epistemic status. |
+| `ELICIT/<subjectId>/ELICIT.notes.md` | Durable working notebook containing the verbatim input, attribution, research, proposition evolution, tensions, assumptions, and recovery state. |
+| `ELICIT/<subjectId>/ELICIT.md` | Final attribution-free synthesis containing only effective project information and its epistemic status. |
+| `ELICIT/index.json` | Compact discovery and lifecycle audit index containing each subject path, current status, status timestamp, and append-only transition history. |
 
 `ELICIT.notes.md` explains how understanding developed. `ELICIT.md` expresses what that understanding became. Finalization never deletes the notes.
+
+Different subjects coexist as independent, first-class units. Starting a subject does not archive, supersede, or invalidate any other subject. Legacy root artifacts can be migrated automatically into the same collection; the user does not need to rename or safeguard them manually.
 
 ## Machine-readable document contract
 
@@ -185,14 +188,36 @@ node skills/engi-elicit/scripts/init-elicit.mjs \
   --input-file /path/to/original-input.txt
 ```
 
+When legacy root artifacts exist, migrate them into their own subject directory while initializing a different subject:
+
+```bash
+node skills/engi-elicit/scripts/init-elicit.mjs \
+  --project /path/to/project \
+  --title "Next subject" \
+  --input-file /path/to/original-input.txt \
+  --migrate-legacy
+```
+
 Validate a finalized artifact:
 
 ```bash
-node skills/engi-elicit/scripts/validate-elicit.mjs /path/to/project/ELICIT.md
-node skills/engi-elicit/scripts/validate-elicit.mjs /path/to/project/ELICIT.md --format json
+node skills/engi-elicit/scripts/validate-elicit.mjs /path/to/project/ELICIT/subject-id/ELICIT.md
+node skills/engi-elicit/scripts/validate-elicit.mjs /path/to/project/ELICIT/subject-id/ELICIT.md --format json
 ```
 
-The validator checks the deterministic document contract: metadata, canonical section order, typed IDs, epistemic statuses, source-notes linkage, placeholders, and process-attribution leakage. It cannot determine whether a discussion was genuinely equal or insightful; semantic fidelity remains an agent responsibility.
+The validator checks exactly the artifact path supplied; it does not scan every indexed subject. It checks the deterministic document contract: metadata, canonical section order, typed IDs, epistemic statuses, source-notes linkage, placeholders, and process-attribution leakage. It cannot determine whether a discussion was genuinely equal or insightful; semantic fidelity remains an agent responsibility.
+
+Update one subject's indexed lifecycle without touching other subjects. Every transition requires an audit reason:
+
+```bash
+node skills/engi-elicit/scripts/update-elicit-index.mjs \
+  --project /path/to/project \
+  --subject-id subject-id \
+  --status elicited \
+  --reason "ELICIT.md validated and discussion finalized."
+```
+
+The lifecycle statuses are `eliciting`, `elicited`, `in-development`, `development-complete`, and `obsolete`. `obsolete` explicitly means discarded: artifacts and audit history remain, but the subject is no longer valid downstream input.
 
 ## Development
 
@@ -232,7 +257,7 @@ package.json
 
 ## Status
 
-Engi Elicit is currently an early `0.1.0` implementation. Its document structure, interaction boundaries, and multi-host npm installer are tested; implicit-intent recognition and multi-session behavior still need forward testing across agent hosts and models.
+Engi Elicit is currently an early `0.2.0` implementation. Its document structure, interaction boundaries, multi-subject lifecycle index, and multi-host npm installer are tested; implicit-intent recognition and multi-session behavior still need forward testing across agent hosts and models.
 
 ## License
 

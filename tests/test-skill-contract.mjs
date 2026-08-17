@@ -23,7 +23,7 @@ test('mode is cognitively proactive but forbids target execution', async () => {
   assert.match(skill, /Do not wait for “你怎么看？”/);
   assert.match(skill, /Never implement the target/);
   assert.match(interaction, /Cognitive moves/);
-  assert.match(interaction, /writes are limited to project-root `ELICIT\.notes\.md` and final `ELICIT\.md`/);
+  assert.match(interaction, /writes are limited to the active project-root `ELICIT\/<subjectId>\/` directory/);
 });
 
 test('clear ending intent finalizes without a redundant confirmation', async () => {
@@ -38,11 +38,34 @@ test('document contract separates process attribution from epistemic status', as
   assert.match(contract, /removes conversational attribution/);
   assert.match(contract, /Assumption headings end in/);
   assert.match(contract, /Unknown headings end in/);
-  assert.match(contract, /Run `<skill-root>\/scripts\/validate-elicit\.mjs` until it succeeds/);
+  assert.match(contract, /Run `<skill-root>\/scripts\/validate-elicit\.mjs <project-root>\/ELICIT\/<subjectId>\/ELICIT\.md` until it succeeds/);
 });
 
 test('skill metadata permits implicit invocation for sustained discussion intent', async () => {
   const metadata = await readFile(openaiPath, 'utf8');
   assert.match(metadata, /allow_implicit_invocation: true/);
   assert.match(metadata, /\$engi-elicit/);
+});
+
+test('new subjects coexist without transferring custody to the user', async () => {
+  const [skill, contract] = await Promise.all([
+    readFile(skillPath, 'utf8'),
+    readFile(documentPath, 'utf8'),
+  ]);
+  assert.match(skill, /--migrate-legacy/);
+  assert.match(skill, /Never ask the user to move, rename, copy, or otherwise safeguard/);
+  assert.match(contract, /starting another subject changes none of them/);
+  assert.match(contract, /never transfer custody work to the user/);
+});
+
+test('collection index audits the unified lifecycle while validation stays subject-scoped', async () => {
+  const [skill, contract] = await Promise.all([
+    readFile(skillPath, 'utf8'),
+    readFile(documentPath, 'utf8'),
+  ]);
+  assert.match(contract, /ELICIT\/index\.json/);
+  assert.match(contract, /append-only `statusAudit`/);
+  assert.match(contract, /`obsolete`: the subject has been explicitly discarded/);
+  assert.match(contract, /Validation is explicitly subject-scoped/);
+  assert.match(skill, /validate-elicit\.mjs <project-root>\/ELICIT\/<subjectId>\/ELICIT\.md/);
 });

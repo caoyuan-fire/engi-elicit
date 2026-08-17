@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { createHash } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +10,8 @@ const templatePath = fileURLToPath(new URL('../assets/ELICIT.notes.template.md',
 
 function usage() {
   return `Usage: init-elicit.mjs --title TITLE [--project DIR] [--subject-id ID]
-       (--input TEXT | --input-file FILE | --stdin) [--format text|json]`;
+       (--input TEXT | --input-file FILE | --stdin) [--migrate-legacy]
+       [--format text|json]`;
 }
 
 function parse(argv) {
@@ -19,6 +20,10 @@ function parse(argv) {
     const argument = argv[index];
     if (argument === '--stdin') {
       options.stdin = true;
+      continue;
+    }
+    if (argument === '--migrate-legacy') {
+      options.migrate_legacy = true;
       continue;
     }
     if (argument === '--help') {
@@ -35,6 +40,59 @@ function parse(argv) {
     options[key.replace('-', '_')] = value;
   }
   return options;
+}
+
+async function readable(file) {
+  try {
+    return await readFile(file, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
+function existingSubjectId(...contents) {
+  for (const content of contents) {
+    const match = content?.match(/^subjectId:\s*["']?([a-z0-9]+(?:-[a-z0-9]+)*)["']?\s*$/m);
+    if (match) return match[1];
+  }
+  return 'previous';
+}
+
+function frontmatterScalar(content, field) {
+  const match = content?.match(new RegExp(`^${field}:\\s*["']?([^\\r\\n"']+)["']?\\s*$`, 'm'));
+  return match?.[1]?.trim() || null;
+}
+
+async function loadIndex(collection) {
+  const file = path.join(collection, 'index.json');
+  const content = await readable(file);
+  if (content === null) return { schema: 'engifoundry.elicit-index/v2', updatedAt: null, subjects: [] };
+  const index = JSON.parse(content);
+  if (index.schema !== 'engifoundry.elicit-index/v2' || !Array.isArray(index.subjects)) {
+    throw new Error(`Invalid elicitation index: ${file}`);
+  }
+  return index;
+}
+
+async function saveIndex(collection, index) {
+  const file = path.join(collection, 'index.json');
+  const temporary = path.join(collection, `.index.tmp-${process.pid}-${Date.now()}.json`);
+  index.updatedAt = new Date().toISOString();
+  index.subjects.sort((left, right) => left.subjectId.localeCompare(right.subjectId));
+  try {
+    await writeFile(temporary, `${JSON.stringify(index, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' });
+    await rename(temporary, file);
+  } catch (error) {
+    await rm(temporary, { force: true });
+    throw error;
+  }
+}
+
+function upsertSubject(index, subject) {
+  const position = index.subjects.findIndex(item => item.subjectId === subject.subjectId);
+  if (position === -1) index.subjects.push(subject);
+  else index.subjects[position] = { ...index.subjects[position], ...subject };
 }
 
 function slug(value, digest) {
@@ -100,7 +158,11 @@ async function main() {
   }
 
   const project = path.resolve(options.project);
-  const destination = path.join(project, 'ELICIT.notes.md');
+  const collection = path.join(project, 'ELICIT');
+  const subjectDirectory = path.join(collection, subjectId);
+  const destination = path.join(subjectDirectory, 'ELICIT.notes.md');
+  const legacyNotesPath = path.join(project, 'ELICIT.notes.md');
+  const legacyFinalPath = path.join(project, 'ELICIT.md');
   const replacements = {
     '{{TITLE_FRONTMATTER}}': JSON.stringify(options.title.trim()),
     '{{TITLE}}': options.title.trim().replaceAll('\r', ' ').replaceAll('\n', ' '),
@@ -111,25 +173,106 @@ async function main() {
   };
 
   let content;
+  let legacyNotes;
+  let legacyFinal;
+  let index;
   try {
     content = await readFile(templatePath, 'utf8');
     for (const [token, value] of Object.entries(replacements)) content = content.replaceAll(token, value);
-    await writeFile(destination, content, { encoding: 'utf8', flag: 'wx' });
+    [legacyNotes, legacyFinal] = await Promise.all([readable(legacyNotesPath), readable(legacyFinalPath)]);
+    index = await loadIndex(collection);
   } catch (error) {
-    if (error.code === 'EEXIST') {
-      process.stderr.write(`Refusing to overwrite existing notebook: ${destination}\n`);
-      process.exitCode = 1;
-      return;
-    }
     process.stderr.write(`Unable to initialize notebook: ${error.message}\n`);
     process.exitCode = 2;
     return;
   }
 
-  const result = { schemaVersion: 1, status: 'created', file: destination, subjectId, originalInputSha256: digest };
+  const legacyExists = legacyNotes !== null || legacyFinal !== null;
+  const legacySubjectId = existingSubjectId(legacyNotes, legacyFinal);
+  if (legacyExists && options.migrate_legacy && legacySubjectId === subjectId) {
+    process.stderr.write(`Legacy root artifacts already represent subject ${subjectId}; resume them instead of initializing a duplicate.\n`);
+    process.exitCode = 1;
+    return;
+  }
+
+  const legacyDirectory = path.join(collection, legacySubjectId);
+  const moved = [];
+  let createdSubjectDirectory = false;
+  let createdLegacyDirectory = false;
+  try {
+    await mkdir(collection, { recursive: true });
+    await mkdir(subjectDirectory);
+    createdSubjectDirectory = true;
+    if (legacyExists && options.migrate_legacy) {
+      await mkdir(legacyDirectory);
+      createdLegacyDirectory = true;
+      for (const [source, name, exists] of [
+        [legacyNotesPath, 'ELICIT.notes.md', legacyNotes !== null],
+        [legacyFinalPath, 'ELICIT.md', legacyFinal !== null],
+      ]) {
+        if (!exists) continue;
+        const migrated = path.join(legacyDirectory, name);
+        await rename(source, migrated);
+        moved.push([migrated, source]);
+      }
+    }
+    await writeFile(destination, content, { encoding: 'utf8', flag: 'wx' });
+    if (legacyExists && options.migrate_legacy) {
+      const legacyUpdatedAt = new Date().toISOString();
+      const legacyStatus = legacyFinal !== null ? 'elicited' : 'eliciting';
+      upsertSubject(index, {
+        subjectId: legacySubjectId,
+        title: frontmatterScalar(legacyNotes, 'title') || frontmatterScalar(legacyFinal, 'title') || legacySubjectId,
+        path: `ELICIT/${legacySubjectId}`,
+        status: legacyStatus,
+        statusUpdatedAt: legacyUpdatedAt,
+        statusAudit: [{
+          from: null,
+          to: legacyStatus,
+          at: legacyUpdatedAt,
+          reason: 'Migrated from the legacy project-root artifact layout.',
+        }],
+        updatedAt: legacyUpdatedAt,
+      });
+    }
+    const subjectUpdatedAt = new Date().toISOString();
+    upsertSubject(index, {
+      subjectId,
+      title: options.title.trim(),
+      path: `ELICIT/${subjectId}`,
+      status: 'eliciting',
+      statusUpdatedAt: subjectUpdatedAt,
+      statusAudit: [{
+        from: null,
+        to: 'eliciting',
+        at: subjectUpdatedAt,
+        reason: 'Initialized a new elicitation subject.',
+      }],
+      updatedAt: subjectUpdatedAt,
+    });
+    await saveIndex(collection, index);
+  } catch (error) {
+    if (createdSubjectDirectory) await rm(subjectDirectory, { recursive: true, force: true });
+    for (const [archived, source] of moved.reverse()) await rename(archived, source);
+    if (createdLegacyDirectory) await rm(legacyDirectory, { recursive: true, force: true });
+    process.stderr.write(error.code === 'EEXIST'
+      ? `Refusing to overwrite existing elicitation subject: ${subjectDirectory}\n`
+      : `Unable to initialize notebook: ${error.message}\n`);
+    process.exitCode = error.code === 'EEXIST' ? 1 : 2;
+    return;
+  }
+
+  const result = {
+    schemaVersion: 1,
+    status: 'created',
+    file: destination,
+    subjectId,
+    originalInputSha256: digest,
+    ...(legacyExists && options.migrate_legacy ? { migratedLegacy: legacyDirectory } : {}),
+  };
   process.stdout.write(options.format === 'json'
     ? `${JSON.stringify(result)}\n`
-    : `Created ${destination}\nSubject: ${subjectId}\nOriginal input SHA-256: ${digest}\n`);
+    : `${legacyExists && options.migrate_legacy ? `Migrated legacy artifacts to ${legacyDirectory}\n` : ''}Created ${destination}\nSubject: ${subjectId}\nOriginal input SHA-256: ${digest}\n`);
 }
 
 await main();

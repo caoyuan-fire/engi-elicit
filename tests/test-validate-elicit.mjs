@@ -12,7 +12,7 @@ async function sandbox(t) {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'engi-elicit-validate-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   spawnSync(process.execPath, [initScript, '--project', directory, '--title', 'Travel Community', '--subject-id', 'travel-community', '--input', 'Build a discussion community with travel guides at its core.']);
-  return directory;
+  return path.join(directory, 'ELICIT', 'travel-community');
 }
 
 function validDocument() {
