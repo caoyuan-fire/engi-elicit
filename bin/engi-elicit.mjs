@@ -40,6 +40,12 @@ function hostDefinitions() {
       signals: [homePath('.kimi'), homePath('.kimi-code')],
       commands: ['kimi'],
     },
+    antigravity: {
+      label: 'Antigravity',
+      destination: homePath('.gemini', 'config', 'skills', skillName),
+      signals: [homePath('.gemini', 'antigravity-cli'), homePath('.gemini', 'config')],
+      commands: ['agy'],
+    },
   };
 }
 
@@ -98,7 +104,7 @@ Usage:
   engi-elicit check   [--host HOST[,HOST...]] [--all] [--target DIR]
   engi-elicit uninstall [--host HOST[,HOST...]] [--all] [--target DIR]
 
-Hosts: codex, claude, kimi-code
+Hosts: codex, claude, kimi-code, antigravity
 
 Options:
   --host HOST   Select one or more hosts; may be repeated

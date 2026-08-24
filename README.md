@@ -133,6 +133,7 @@ Without target options, the installer presents detected hosts for selection. Use
 ```bash
 npx --yes engi-elicit install --host codex
 npx --yes engi-elicit install --host codex,claude
+npx --yes engi-elicit install --host antigravity
 npx --yes engi-elicit install --all
 npx --yes engi-elicit install --target /custom/skills
 ```
@@ -143,6 +144,7 @@ Default locations:
 Codex     ~/.codex/skills/engi-elicit
 Claude    ~/.claude/skills/engi-elicit
 Kimi Code ~/.kimi/skills/engi-elicit
+Antigravity ~/.gemini/config/skills/engi-elicit
 ```
 
 ### Manage an installation

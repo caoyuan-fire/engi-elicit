@@ -30,7 +30,7 @@ test('reports package version and installer help', async t => {
   const help = run(home, '--help');
   assert.equal(help.status, 0, help.stderr);
   assert.match(help.stdout, /install \[--host/);
-  assert.match(help.stdout, /Hosts: codex, claude, kimi-code/);
+  assert.match(help.stdout, /Hosts: codex, claude, kimi-code, antigravity/);
 });
 
 test('requires an explicit target when several hosts are detected non-interactively', async t => {
@@ -66,14 +66,25 @@ test('installs, checks, updates, and uninstalls an explicit host', async t => {
 
 test('--all installs separately for every detected host', async t => {
   const home = await sandbox(t);
-  await Promise.all(['.codex', '.claude', '.kimi-code'].map(directory => mkdir(path.join(home, directory))));
+  await Promise.all(['.codex', '.claude', '.kimi-code', path.join('.gemini', 'config')]
+    .map(directory => mkdir(path.join(home, directory), { recursive: true })));
   const result = run(home, 'install', '--all');
   assert.equal(result.status, 0, result.stderr);
   for (const destination of [
     path.join(home, '.codex', 'skills', 'engi-elicit', 'SKILL.md'),
     path.join(home, '.claude', 'skills', 'engi-elicit', 'SKILL.md'),
     path.join(home, '.kimi', 'skills', 'engi-elicit', 'SKILL.md'),
+    path.join(home, '.gemini', 'config', 'skills', 'engi-elicit', 'SKILL.md'),
   ]) assert.match(await readFile(destination, 'utf8'), /name: engi-elicit/);
+});
+
+test('installs into the Antigravity global skills directory', async t => {
+  const home = await sandbox(t);
+  const destination = path.join(home, '.gemini', 'config', 'skills', 'engi-elicit');
+  const result = run(home, 'install', '--host', 'antigravity');
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(await readFile(path.join(destination, '.engi-elicit-install.json'))).host, 'antigravity');
+  assert.match(await readFile(path.join(destination, 'SKILL.md'), 'utf8'), /name: engi-elicit/);
 });
 
 test('supports custom targets and dry-run without writing', async t => {
